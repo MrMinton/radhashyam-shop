@@ -34,7 +34,7 @@ Run tests: `python manage.py test`
 
 Images are static files. Replace them, keeping the filenames:
 - `orders/static/orders/duitnow-qr.png`: DuitNow QR shown on the receipt
-- `orders/static/orders/banner.jpg`: shop cover banner (wide, about 3:1, e.g. 1200×400)
+- `orders/static/orders/banner.jpg`: shop cover banner (wide, about 3:1, e.g. 1200×400). The logo covers its bottom-left corner.
 - `orders/static/orders/logo.png`: shop logo (square; shown as a circle)
 
 On PythonAnywhere, run `python manage.py collectstatic` after replacing them.
