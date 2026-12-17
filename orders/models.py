@@ -1,13 +1,17 @@
 import uuid
 
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+
+from . import photos
 
 
 class MenuItem(models.Model):
     name = models.CharField(max_length=100)
     description = models.CharField(max_length=200, blank=True)
     price = models.DecimalField(max_digits=8, decimal_places=2)
-    photo = models.ImageField(upload_to='menu/', blank=True)
+    photo = models.ImageField(upload_to=photos.FOLDER + '/', blank=True, validators=[photos.validate_upload])
     available = models.BooleanField(default=True)
 
     class Meta:
@@ -15,6 +19,22 @@ class MenuItem(models.Model):
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        old_photo = MenuItem.objects.filter(pk=self.pk).values_list('photo', flat=True).first() if self.pk else ''
+        if self.photo and not self.photo._committed:  # a newly uploaded file
+            self.photo = photos.compress(self.photo)
+        super().save(*args, **kwargs)
+        if old_photo and old_photo != self.photo.name:
+            # Replaced or cleared: free the space, but only once the save has really gone through.
+            photos.delete_later(old_photo)
+
+
+@receiver(post_delete, sender=MenuItem)
+def delete_menu_item_photo(sender, instance, **kwargs):
+    # A signal, not delete(): bulk deletes (admin's "delete selected") skip delete().
+    if instance.photo:
+        photos.delete_later(instance.photo.name)
 
 
 class Order(models.Model):

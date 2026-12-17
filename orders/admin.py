@@ -1,6 +1,7 @@
 # Developer-only admin. The owner uses /dashboard/ instead.
 from django.contrib import admin
 
+from .forms import MenuItemForm
 from .models import MenuItem, Order, OrderItem, PickupDate
 
 
@@ -20,4 +21,6 @@ class PickupDateAdmin(admin.ModelAdmin):
     list_display = ['date', 'cutoff']
 
 
-admin.site.register(MenuItem)
+@admin.register(MenuItem)
+class MenuItemAdmin(admin.ModelAdmin):
+    form = MenuItemForm  # same photo checks and messages as the dashboard

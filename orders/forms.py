@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from . import photos
 from .models import MenuItem, PickupDate
 from .pickup import end_of_day, is_open_pickup_date, open_pickup_dates, upcoming_pickup_dates
 
@@ -23,6 +24,8 @@ class MenuItemForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'rows': 3, 'placeholder': 'e.g. Coconut rice, sambal, peanuts, egg'}),
             'photo': forms.ClearableFileInput(attrs={'accept': 'image/*'}),
         }
+        # Also shown for iPhone HEIC files, which Pillow can't read.
+        error_messages = {'photo': {'invalid_image': photos.UNREADABLE}}
 
 
 CUTOFF_WIDGET = forms.DateTimeInput(attrs={'type': 'datetime-local'}, format='%Y-%m-%dT%H:%M')

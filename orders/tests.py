@@ -1,11 +1,21 @@
 import datetime
+import io
+import re
+import shutil
+import tempfile
 from collections import namedtuple
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.test import SimpleTestCase, TestCase
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.db import transaction
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
 from .cart import MAX_QTY, Cart
 from .dashboard import date_choices, default_date, prep_totals
@@ -52,6 +62,44 @@ def make_order(day, lines, completed=False):
 def login_owner(client):
     User.objects.create_user('owner', password='pw')
     client.login(username='owner', password='pw')
+
+
+def image_upload(size=(3000, 2000), fmt='JPEG', name='photo.jpg', **save_kwargs):
+    """An uploaded image file, as a browser would send it."""
+    buf = io.BytesIO()
+    Image.new('RGB', size, (200, 120, 40)).save(buf, fmt, **save_kwargs)
+    return SimpleUploadedFile(name, buf.getvalue(), content_type=f'image/{fmt.lower()}')
+
+
+def truncated_upload():
+    """A JPEG cut off halfway, like an upload that didn't finish."""
+    buf = io.BytesIO()
+    Image.effect_noise((800, 600), 50).convert('RGB').save(buf, 'JPEG')
+    return SimpleUploadedFile('cut.jpg', buf.getvalue()[:buf.tell() // 2], content_type='image/jpeg')
+
+
+def stored_image(item):
+    """Open an item's stored photo with Pillow."""
+    item.refresh_from_db()
+    with item.photo.open('rb') as f:
+        img = Image.open(io.BytesIO(f.read()))
+        img.load()
+    return img
+
+
+def is_processed_name(name):
+    """Written out here, not imported, so the tests check the naming rule independently."""
+    return re.fullmatch(r'menu/[0-9a-f]{32}\.webp', name) is not None
+
+
+class TempMediaMixin:
+    """Each test gets its own empty media folder, so real uploads are never touched."""
+
+    def setUp(self):
+        super().setUp()
+        media = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media, ignore_errors=True)
+        self.enterContext(override_settings(MEDIA_ROOT=media))
 
 
 class PickupRuleTests(SimpleTestCase):
@@ -564,3 +612,213 @@ class ShopCheckoutPageTests(TestCase):
         self.assertContains(response, f'data-copy="{order.number}"')
         self.assertContains(response, f'download="DuitNow-{order.number}.png"')
         self.assertContains(response, 'Order placed!')
+
+
+
+class MenuPhotoTests(TempMediaMixin, TestCase):
+    """Photos uploaded in the owner dashboard are shrunk, cleaned and tidied away."""
+
+    def setUp(self):
+        super().setUp()
+        login_owner(self.client)
+
+    def post_item(self, photo, item=None, **fields):
+        url = reverse('dash_menu_edit', args=[item.pk]) if item else reverse('dash_menu_new')
+        data = {'name': 'Nasi Lemak', 'price': '8.00', 'available': 'on', **fields}
+        if photo is not None:
+            data['photo'] = photo
+        with self.captureOnCommitCallbacks(execute=True):
+            return self.client.post(url, data)
+
+    def test_large_photo_saved_as_1200px_webp_with_random_name(self):
+        self.post_item(image_upload((3000, 2000), name='WhatsApp Image 2026.jpeg'))
+        item = MenuItem.objects.get()
+        img = stored_image(item)
+        self.assertEqual(img.format, 'WEBP')
+        self.assertEqual(img.size, (1200, 800))
+        self.assertTrue(is_processed_name(item.photo.name))
+
+    def test_small_photo_not_enlarged(self):
+        self.post_item(image_upload((600, 400), fmt='PNG', name='small.png'))
+        img = stored_image(MenuItem.objects.get())
+        self.assertEqual((img.format, img.size), ('WEBP', (600, 400)))
+
+    def test_phone_photo_rotated_upright_and_hidden_data_removed(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6  # Orientation: camera held sideways, show rotated 90°
+        exif[0x8825] = {1: 'N', 2: (3.0, 8.0, 0.0)}  # GPS location
+        self.post_item(image_upload((300, 200), exif=exif))
+        img = stored_image(MenuItem.objects.get())
+        self.assertEqual(img.size, (200, 300))
+        self.assertEqual(dict(img.getexif()), {})
+
+    def test_animated_gif_saved_as_still_photo(self):
+        buf = io.BytesIO()
+        frames = [Image.new('P', (100, 100), i) for i in range(3)]
+        frames[0].save(buf, 'GIF', save_all=True, append_images=frames[1:])
+        self.post_item(SimpleUploadedFile('anim.gif', buf.getvalue(), content_type='image/gif'))
+        img = stored_image(MenuItem.objects.get())
+        self.assertEqual(img.format, 'WEBP')
+        self.assertEqual(getattr(img, 'n_frames', 1), 1)
+
+    def test_photo_over_15mb_rejected(self):
+        big = image_upload((100, 100))
+        big = SimpleUploadedFile('big.jpg', big.read() + b'\0' * (15 * 1024 * 1024), content_type='image/jpeg')
+        response = self.post_item(big)
+        self.assertContains(response, 'Photo is too large (max 15 MB).')
+        self.assertFalse(MenuItem.objects.exists())
+
+    def test_unreadable_heic_or_cut_off_file_rejected(self):
+        for photo in [
+            SimpleUploadedFile('photo.heic', b'ftypheic....', content_type='image/heic'),
+            SimpleUploadedFile('fake.jpg', b'not really a photo', content_type='image/jpeg'),
+            truncated_upload(),
+        ]:
+            response = self.post_item(photo)
+            self.assertContains(response, 'Please upload a JPEG, PNG or WebP photo.')
+        self.assertFalse(MenuItem.objects.exists())
+
+    def test_editing_other_fields_keeps_photo(self):
+        self.post_item(image_upload())
+        item = MenuItem.objects.get()
+        name = item.photo.name
+        item.photo.storage.delete(name)  # even if the stored file has gone missing
+        self.post_item(None, item=item, price='9.00')
+        item.refresh_from_db()
+        self.assertEqual((item.price, item.photo.name), (Decimal('9.00'), name))
+
+    def test_replacing_photo_deletes_old_file(self):
+        self.post_item(image_upload())
+        item = MenuItem.objects.get()
+        old = item.photo.name
+        self.post_item(image_upload((800, 800)), item=item)
+        item.refresh_from_db()
+        self.assertNotEqual(item.photo.name, old)
+        self.assertTrue(item.photo.storage.exists(item.photo.name))
+        self.assertFalse(item.photo.storage.exists(old))
+
+    def test_clearing_photo_deletes_file(self):
+        self.post_item(image_upload())
+        item = MenuItem.objects.get()
+        old, storage = item.photo.name, item.photo.storage
+        self.post_item(None, item=item, **{'photo-clear': 'on'})
+        item.refresh_from_db()
+        self.assertFalse(item.photo)
+        self.assertFalse(storage.exists(old))
+
+    def test_failed_edit_keeps_photo(self):
+        self.post_item(image_upload())
+        item = MenuItem.objects.get()
+        old = item.photo.name
+        self.post_item(image_upload((800, 800)), item=item, price='0')
+        item.refresh_from_db()
+        self.assertEqual(item.photo.name, old)
+        self.assertTrue(item.photo.storage.exists(old))
+
+
+class MenuItemPhotoTests(TempMediaMixin, TestCase):
+    """The same rules apply however an item is saved or deleted (e.g. in /admin/)."""
+
+    def make_item(self, name='Bun'):
+        with self.captureOnCommitCallbacks(execute=True):
+            return MenuItem.objects.create(name=name, price=Decimal('2.00'), photo=image_upload())
+
+    def test_saved_item_photo_is_shrunk(self):
+        img = stored_image(self.make_item())
+        self.assertEqual((img.format, img.size), ('WEBP', (1200, 800)))
+
+    def test_admin_rejects_unreadable_photo_with_same_message(self):
+        User.objects.create_superuser('dev', password='pw')
+        self.client.login(username='dev', password='pw')
+        response = self.client.post(reverse('admin:orders_menuitem_add'), {
+            'name': 'Bun', 'price': '2.00', 'photo': truncated_upload(),
+        })
+        self.assertContains(response, 'Please upload a JPEG, PNG or WebP photo.')
+        self.assertFalse(MenuItem.objects.exists())
+
+    def test_old_photo_kept_if_save_is_rolled_back(self):
+        item = self.make_item()
+        old = item.photo.name
+        with self.captureOnCommitCallbacks(execute=True):
+            with self.assertRaises(RuntimeError), transaction.atomic():
+                item.photo = image_upload((800, 800))
+                item.save()
+                raise RuntimeError('database write failed')
+        self.assertTrue(default_storage.exists(old))
+
+    def test_deleting_items_deletes_their_photos(self):
+        one, two = self.make_item('Bun'), self.make_item('Kuih')
+        names = [one.photo.name, two.photo.name]
+        with self.captureOnCommitCallbacks(execute=True):
+            one.delete()
+            MenuItem.objects.filter(pk=two.pk).delete()  # admin's "delete selected" works like this
+        self.assertFalse(any(default_storage.exists(n) for n in names))
+
+
+class TidyPhotosCommandTests(TempMediaMixin, TestCase):
+    """`manage.py tidy_photos` shrinks old photos and removes unused files; only with --apply."""
+
+    def setUp(self):
+        super().setUp()
+        # Uploaded before this feature: full size, original name.
+        default_storage.save('menu/WhatsApp Image.jpeg', ContentFile(image_upload().read()))
+        self.old = MenuItem.objects.create(name='Bun', price=Decimal('2.00'), photo='menu/WhatsApp Image.jpeg')
+        # Already processed.
+        with self.captureOnCommitCallbacks(execute=True):
+            self.done = MenuItem.objects.create(name='Kuih', price=Decimal('1.00'), photo=image_upload())
+        self.done_name = self.done.photo.name
+        # Left behind by an earlier photo change, and a file outside menu/.
+        default_storage.save('menu/unused.jpeg', ContentFile(b'x' * 1000))
+        default_storage.save('other/keep.txt', ContentFile(b'keep'))
+
+    def tidy(self, *args):
+        out = io.StringIO()
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command('tidy_photos', *args, stdout=out)
+        return out.getvalue()
+
+    def test_reports_without_changing_anything(self):
+        out = self.tidy()
+        self.assertRegex(out, r'shrink 1 photo')
+        self.assertRegex(out, r'delete 1 unused file')
+        self.assertIn('--apply', out)
+        self.old.refresh_from_db()
+        self.assertEqual(self.old.photo.name, 'menu/WhatsApp Image.jpeg')
+        self.assertTrue(default_storage.exists('menu/WhatsApp Image.jpeg'))
+        self.assertTrue(default_storage.exists('menu/unused.jpeg'))
+
+    def test_apply_shrinks_old_photos_and_deletes_unused_files(self):
+        out = self.tidy('--apply')
+        self.assertNotIn('Nothing changed', out)
+        img = stored_image(self.old)
+        self.assertTrue(is_processed_name(self.old.photo.name))
+        self.assertEqual(img.size, (1200, 800))
+        self.assertFalse(default_storage.exists('menu/WhatsApp Image.jpeg'))
+        self.assertFalse(default_storage.exists('menu/unused.jpeg'))
+        self.done.refresh_from_db()
+        self.assertEqual(self.done.photo.name, self.done_name)  # already processed: left alone
+        self.assertTrue(default_storage.exists(self.done_name))
+        self.assertTrue(default_storage.exists('other/keep.txt'))
+
+    def test_broken_photo_skipped_and_others_still_shrunk(self):
+        default_storage.save('menu/broken.jpg', ContentFile(truncated_upload().read()))
+        broken = MenuItem.objects.create(name='Apam', price=Decimal('1.00'), photo='menu/broken.jpg')
+        out = self.tidy('--apply')
+        self.assertIn('Skipping "Apam"', out)
+        broken.refresh_from_db()
+        self.assertEqual(broken.photo.name, 'menu/broken.jpg')
+        self.old.refresh_from_db()
+        self.assertTrue(is_processed_name(self.old.photo.name))
+
+    def test_photos_outside_menu_folder_left_alone(self):
+        default_storage.save('other/photo.jpg', ContentFile(image_upload().read()))
+        elsewhere = MenuItem.objects.create(name='Apam', price=Decimal('1.00'), photo='other/photo.jpg')
+        self.tidy('--apply')
+        elsewhere.refresh_from_db()
+        self.assertEqual(elsewhere.photo.name, 'other/photo.jpg')
+        self.assertTrue(default_storage.exists('other/photo.jpg'))
+
+    def test_no_photo_folder_yet(self):
+        MenuItem.objects.all().delete()
+        shutil.rmtree(default_storage.path('menu'))
+        self.assertRegex(self.tidy('--apply'), r'Shrank 0 photo')
