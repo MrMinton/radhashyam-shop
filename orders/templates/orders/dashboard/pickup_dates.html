@@ -1,0 +1,44 @@
+{% extends 'orders/dashboard/base.html' %}
+
+{% block dash_content %}
+  <h1 class="dash-title dash-title-flush">Pickup dates</h1>
+  <p class="lead">Customers can only choose the dates listed here, until each date's cutoff time.</p>
+
+  <form method="post" class="card form-card">
+    {% csrf_token %}
+    <h2 class="card-title">Open a new date</h2>
+    <div class="field">
+      <label for="{{ form.date.id_for_label }}">{{ form.date.label }}</label>
+      {{ form.date }}
+      {% for error in form.date.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+    <div class="field">
+      <label for="{{ form.cutoff.id_for_label }}">{{ form.cutoff.label }}</label>
+      {{ form.cutoff }}
+      {% for error in form.cutoff.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Open this date</button>
+  </form>
+
+  <h3 class="list-title">Upcoming <span class="count">{{ pickup_dates|length }}</span></h3>
+  {% for p in pickup_dates %}
+    <div class="card pickup-row">
+      <a href="{% url 'dash_pickup_date_edit' p.pk %}" class="pickup-info">
+        <strong class="pickup-date">{{ p.date|date:"l, j F" }}</strong>
+        {% if p.is_closed %}
+          <span class="badge badge-warn">Orders closed</span>
+        {% else %}
+          <span class="muted">Orders close {{ p.cutoff_text }}</span>
+        {% endif %}
+        <span class="muted small">{{ p.order_count }} order{{ p.order_count|pluralize }} &middot; tap to change cutoff</span>
+      </a>
+      <form method="post" action="{% url 'dash_pickup_date_delete' p.pk %}"
+            onsubmit="return confirm('Remove {{ p.date|date:"D j M" }}? Customers will no longer be able to choose it.{% if p.order_count %} This date has {{ p.order_count }} order{{ p.order_count|pluralize }}. They will not be cancelled.{% endif %}')">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-ghost">Remove</button>
+      </form>
+    </div>
+  {% empty %}
+    <p class="empty">No pickup dates open. Customers can't order until you open one.</p>
+  {% endfor %}
+{% endblock %}

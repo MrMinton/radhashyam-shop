@@ -1,0 +1,67 @@
+{% extends 'orders/shop_base.html' %}
+{% load static %}
+
+{% block title %}Order {{ order.number }} · {{ SHOP_NAME }}{% endblock %}
+
+{% block content %}
+<header class="success">
+  <span class="success-icon">{% include 'orders/icons/check.svg' %}</span>
+  <h1>Order placed!</h1>
+  <p class="muted">Thanks, {{ order.customer_name }}. Two quick steps to confirm it.</p>
+  <div class="order-no">
+    <span class="order-no-label">Order number</span>
+    <strong>{{ order.number }}</strong>
+    <button type="button" class="copy-btn" data-copy="{{ order.number }}">
+      {% include 'orders/icons/copy.svg' %}<span class="copy-label">Copy</span>
+    </button>
+  </div>
+</header>
+
+<section class="section step">
+  <h2><span class="step-no">1</span> Pay with DuitNow</h2>
+  <div class="qr-card">
+    <img src="{% static 'orders/duitnow-qr.png' %}" alt="DuitNow QR code" class="qr">
+    <p class="pay-amount">RM {{ order.total|floatformat:2 }}</p>
+    <p>Scan with your banking app. Use <strong>{{ order.number }}</strong> as the payment reference.</p>
+    <div class="qr-actions">
+      <button type="button" class="btn btn-ghost" data-copy="{{ order.number }}">
+        {% include 'orders/icons/copy.svg' %}<span class="copy-label">Copy reference</span>
+      </button>
+      <a href="{% static 'orders/duitnow-qr.png' %}" download="DuitNow-{{ order.number }}.png" class="btn btn-ghost">
+        {% include 'orders/icons/download.svg' %}<span>Save QR</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section step">
+  <h2><span class="step-no">2</span> Send your order to us</h2>
+  <p class="muted">Send your receipt here by clicking the button below. Just tap send.</p>
+  <a href="{{ whatsapp_url }}" class="btn btn-whatsapp btn-block" target="_blank" rel="noopener">
+    {% include 'orders/icons/whatsapp.svg' %} Send order on WhatsApp
+  </a>
+</section>
+
+<section class="section">
+  <h2>Pickup</h2>
+  <p class="pickup-line">{% include 'orders/icons/calendar.svg' %} <strong>{{ order.pickup_date|date:"l, j F" }}</strong></p>
+  <p class="muted">{{ pickup_hours }}</p>
+</section>
+
+<section class="section">
+  <h2>Order summary</h2>
+  <ul class="lines">
+    {% for line in lines %}
+      <li>
+        <span class="line-qty">{{ line.quantity }}&times;</span>
+        <span class="line-name">{{ line.menu_item.name }}</span>
+        <span class="line-price">RM {{ line.line_total|floatformat:2 }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+  <div class="total-row"><span>Total</span><span>RM {{ order.total|floatformat:2 }}</span></div>
+</section>
+
+<p class="footnote">Bookmark this page. It's your receipt.<br>
+  <a href="{% url 'menu' %}" class="link">Back to menu</a></p>
+{% endblock %}

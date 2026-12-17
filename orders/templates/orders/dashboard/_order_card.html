@@ -1,0 +1,43 @@
+<article class="card order-card{% if order.completed %} is-completed{% endif %}">
+  <div class="order-head">
+    <strong class="order-no-text">{{ order.number }}</strong>
+    <span class="badge {% if order.paid %}badge-ok{% else %}badge-warn{% endif %}">
+      {% if order.paid %}Paid{% else %}Not paid{% endif %}
+    </span>
+  </div>
+  <p class="order-customer">
+    <strong>{{ order.customer_name }}</strong>
+    <a href="tel:{{ order.phone }}" class="phone-link">{% include 'orders/icons/phone.svg' %} {{ order.phone }}</a>
+  </p>
+  <ul class="lines">
+    {% for line in order.items.all %}
+      <li>
+        <span class="line-qty">{{ line.quantity }}&times;</span>
+        <span class="line-name">{{ line.menu_item.name }}</span>
+        <span class="line-price">RM {{ line.line_total|floatformat:2 }}</span>
+      </li>
+    {% endfor %}
+  </ul>
+  <div class="total-row"><span>Total</span><span>RM {{ order.total|floatformat:2 }}</span></div>
+
+  <div class="order-actions">
+    <form method="post" action="{% url 'dash_toggle_paid' order.pk %}"
+          hx-post="{% url 'dash_toggle_paid' order.pk %}" hx-target="#order-list">
+      {% csrf_token %}
+      <input type="hidden" name="date" value="{{ date_param }}">{# stay on the same view after the update #}
+      <button type="submit" class="btn btn-ghost btn-block">
+        {% if order.paid %}Mark not paid{% else %}Mark paid{% endif %}
+      </button>
+    </form>
+    <form method="post" action="{% url 'dash_toggle_completed' order.pk %}"
+          hx-post="{% url 'dash_toggle_completed' order.pk %}" hx-target="#order-list">
+      {% csrf_token %}
+      <input type="hidden" name="date" value="{{ date_param }}">{# stay on the same view after the update #}
+      {% if order.completed %}
+        <button type="submit" class="btn btn-ghost btn-block">Back to pending</button>
+      {% else %}
+        <button type="submit" class="btn btn-primary btn-block">Mark completed</button>
+      {% endif %}
+    </form>
+  </div>
+</article>

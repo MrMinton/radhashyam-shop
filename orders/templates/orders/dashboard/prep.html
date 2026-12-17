@@ -1,0 +1,17 @@
+{% extends 'orders/dashboard/base.html' %}
+
+{% block dash_content %}
+  <p class="lead">What to make, from pending orders only.</p>
+  {% if totals %}
+    <ul class="card prep-list">
+      {% for row in totals %}
+        <li>
+          <span class="prep-name">{{ row.menu_item__name }}</span>
+          <span class="prep-qty">{{ row.qty }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="empty">Nothing to prep for this day.</p>
+  {% endif %}
+{% endblock %}

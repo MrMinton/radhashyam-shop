@@ -1,0 +1,45 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f8a4c">
+  <title>{% block title %}{{ SHOP_NAME }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{% static 'orders/shop.css' %}">
+  <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+  <div class="app">
+    {% block content %}{% endblock %}
+  </div>
+
+  {# Bottom sheet for item details; filled by htmx from /item/<id>/ #}
+  <dialog id="item-sheet" class="sheet" aria-label="Item details"
+          hx-on::after-swap="if (!this.open) this.showModal()"></dialog>
+
+  <script>
+    // Close the sheet when tapping the dark backdrop or any [data-close] button.
+    document.addEventListener('click', function (e) {
+      var sheet = document.getElementById('item-sheet');
+      if (e.target === sheet || e.target.closest('[data-close]')) sheet.close();
+    });
+    // Empty the sheet once closed so a stale copy never receives updates.
+    document.getElementById('item-sheet').addEventListener('close', function () { this.innerHTML = ''; });
+    // Copy-to-clipboard buttons: <button data-copy="text">
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-copy]');
+      if (!btn || !navigator.clipboard) return;
+      navigator.clipboard.writeText(btn.dataset.copy).then(function () {
+        var label = btn.querySelector('.copy-label');
+        if (!label) return;
+        var old = label.textContent;
+        label.textContent = 'Copied!';
+        setTimeout(function () { label.textContent = old; }, 1500);
+      });
+    });
+  </script>
+</body>
+</html>

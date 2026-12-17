@@ -1,0 +1,9 @@
+<div id="cart-bar" class="basket-wrap{% if count %} is-visible{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if count %}
+    <a href="{% url 'checkout' %}" class="basket-pill">
+      <span class="basket-count">{% include 'orders/icons/basket.svg' %}<span>{{ count }}</span></span>
+      <span class="basket-label">View basket</span>
+      <span class="basket-total">RM {{ total|floatformat:2 }}</span>
+    </a>
+  {% endif %}
+</div>

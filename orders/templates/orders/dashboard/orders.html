@@ -1,0 +1,11 @@
+{% extends 'orders/dashboard/base.html' %}
+
+{% block dash_content %}
+  {# Re-fetches the lists every 15 seconds so new orders appear on their own. #}
+  <div id="order-list"
+       hx-get="{% url 'dash_orders_list' %}?date={{ date_param }}"
+       hx-trigger="every 15s"
+       hx-swap="innerHTML">
+    {% include 'orders/dashboard/_order_list.html' %}
+  </div>
+{% endblock %}

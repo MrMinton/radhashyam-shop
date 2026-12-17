@@ -1,0 +1,21 @@
+{% for group in groups %}
+  <section class="date-group">
+    {% if not day %}<h2 class="group-heading">{{ group.day|date:"l, j F" }}</h2>{% endif %}
+
+    <h3 class="list-title">Pending <span class="count">{{ group.pending|length }}</span></h3>
+    {% for order in group.pending %}
+      {% include 'orders/dashboard/_order_card.html' %}
+    {% empty %}
+      <p class="empty">No pending orders.</p>
+    {% endfor %}
+
+    <h3 class="list-title">Completed <span class="count">{{ group.completed|length }}</span></h3>
+    {% for order in group.completed %}
+      {% include 'orders/dashboard/_order_card.html' %}
+    {% empty %}
+      <p class="empty">No completed orders yet.</p>
+    {% endfor %}
+  </section>
+{% empty %}
+  <p class="empty">No upcoming orders.</p>
+{% endfor %}

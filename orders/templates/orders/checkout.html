@@ -1,0 +1,80 @@
+{% extends 'orders/shop_base.html' %}
+
+{% block title %}Checkout · {{ SHOP_NAME }}{% endblock %}
+
+{% block content %}
+<header class="topbar">
+  <a href="{% url 'menu' %}" class="topbar-back" aria-label="Back to menu">{% include 'orders/icons/back.svg' %}</a>
+  <h1 class="topbar-title">Checkout</h1>
+</header>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Your order</h2>
+      <a href="{% url 'menu' %}" class="link">Edit basket</a>
+    </div>
+    <ul class="lines">
+      {% for line in lines %}
+        <li>
+          <span class="line-qty">{{ line.qty }}&times;</span>
+          <span class="line-name">{{ line.item.name }}</span>
+          <span class="line-price">RM {{ line.line_total|floatformat:2 }}</span>
+        </li>
+      {% endfor %}
+    </ul>
+    <div class="total-row"><span>Total</span><span>RM {{ total|floatformat:2 }}</span></div>
+  </section>
+
+  <section class="section">
+    <h2>Pickup date</h2>
+    {% if form.open_dates %}
+      <div class="radio-cards" role="radiogroup" aria-label="Pickup date">
+        {% for p in form.open_dates %}
+          {% with value=p.date|date:'Y-m-d' %}
+            <label class="radio-card">
+              <input type="radio" name="pickup_date" value="{{ value }}"
+                     {% if form.pickup_date.value == value or form.open_dates|length == 1 %}checked{% endif %}>
+              <span class="radio-card-body">
+                <span class="radio-card-day">{{ p.date|date:"D" }}</span>
+                <span class="radio-card-date">{{ p.date|date:"j M" }}</span>
+                <span class="radio-card-sub">Order by {{ p.cutoff_text }}</span>
+              </span>
+            </label>
+          {% endwith %}
+        {% endfor %}
+      </div>
+      {% for error in form.pickup_date.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      <p class="hint">{{ pickup_hours }}</p>
+    {% else %}
+      <p class="notice notice-flush">No pickup dates are open right now. Please check back soon.</p>
+    {% endif %}
+  </section>
+
+  {% if form.open_dates %}
+    <section class="section">
+      <h2>Your details</h2>
+      {{ form.non_field_errors }}
+      <div class="field">
+        <label for="{{ form.customer_name.id_for_label }}">{{ form.customer_name.label }}</label>
+        {{ form.customer_name }}
+        {% for error in form.customer_name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+      <div class="field">
+        <label for="{{ form.phone.id_for_label }}">{{ form.phone.label }}</label>
+        {{ form.phone }}
+        {% for error in form.phone.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+      </div>
+    </section>
+
+    <div class="action-bar">
+      <button type="submit" class="btn btn-primary btn-block btn-split">
+        <span>Place order</span>
+        <span>RM {{ total|floatformat:2 }}</span>
+      </button>
+    </div>
+  {% endif %}
+</form>
+{% endblock %}

@@ -1,0 +1,64 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block body %}
+  <header class="dash-top">
+    <img src="{% static 'orders/logo.png' %}" alt="" class="dash-logo">
+    <div class="dash-top-text">
+      <span class="dash-shop">{{ SHOP_NAME }}</span>
+      <span class="dash-sub">Owner dashboard</span>
+    </div>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button type="submit" class="icon-btn" aria-label="Log out" title="Log out">{% include 'orders/icons/logout.svg' %}</button>
+    </form>
+  </header>
+
+  {% if choices %}
+    <section class="date-bar">
+      <form method="get" class="date-bar-main">
+        <label for="date-choice" class="date-bar-label">Pickup date</label>
+        <select id="date-choice" name="date" onchange="this.form.submit()">
+          {% if show_all_option %}
+            <option value="all"{% if not day %} selected{% endif %}>All upcoming dates</option>
+          {% endif %}
+          {% for choice in choices %}
+            <option value="{{ choice.day|date:'Y-m-d' }}"{% if choice.day == day %} selected{% endif %}>
+              {{ choice.day|date:"D, j M" }} ({{ choice.count }} order{{ choice.count|pluralize }})
+            </option>
+          {% endfor %}
+        </select>
+        <noscript><button type="submit" class="btn btn-ghost">Show</button></noscript>
+      </form>
+      <form method="get" class="date-bar-other">
+        <label for="date-other" class="date-bar-label">Other date</label>
+        <input type="date" id="date-other" name="date" value="{{ day|date:'Y-m-d' }}" onchange="this.form.submit()">
+        <noscript><button type="submit" class="btn btn-ghost">Show</button></noscript>
+      </form>
+    </section>
+    <h1 class="dash-title">{% if day %}{{ day|date:"l, j F" }}{% else %}All upcoming dates{% endif %}</h1>
+  {% endif %}
+
+  <main class="dash-main">
+    {% block dash_content %}{% endblock %}
+  </main>
+
+  <nav class="tabbar" aria-label="Dashboard sections">
+    <a href="{% url 'dash_orders' %}{% if date_param %}?date={{ date_param }}{% endif %}"
+       class="tabbar-item{% if tab == 'orders' %} is-active{% endif %}"{% if tab == 'orders' %} aria-current="page"{% endif %}>
+      {% include 'orders/icons/receipt.svg' %}<span>Orders</span>
+    </a>
+    <a href="{% url 'dash_prep' %}{% if day %}?date={{ day|date:'Y-m-d' }}{% endif %}"
+       class="tabbar-item{% if tab == 'prep' %} is-active{% endif %}"{% if tab == 'prep' %} aria-current="page"{% endif %}>
+      {% include 'orders/icons/prep.svg' %}<span>Prep</span>
+    </a>
+    <a href="{% url 'dash_menu' %}"
+       class="tabbar-item{% if tab == 'menu' %} is-active{% endif %}"{% if tab == 'menu' %} aria-current="page"{% endif %}>
+      {% include 'orders/icons/menu.svg' %}<span>Menu</span>
+    </a>
+    <a href="{% url 'dash_pickup_dates' %}"
+       class="tabbar-item{% if tab == 'pickup_dates' %} is-active{% endif %}"{% if tab == 'pickup_dates' %} aria-current="page"{% endif %}>
+      {% include 'orders/icons/calendar-lg.svg' %}<span>Pickup dates</span>
+    </a>
+  </nav>
+{% endblock %}

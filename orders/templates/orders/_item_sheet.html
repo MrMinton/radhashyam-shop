@@ -1,0 +1,17 @@
+<div class="sheet-body">
+  <button type="button" class="sheet-close" data-close aria-label="Close">{% include 'orders/icons/close.svg' %}</button>
+  {% if item.photo %}
+    <img src="{{ item.photo.url }}" alt="{{ item.name }}" class="sheet-photo">
+  {% else %}
+    <div class="sheet-photo sheet-photo-empty"><span class="tile-letter">{{ item.name|first|upper }}</span></div>
+  {% endif %}
+  <div class="sheet-content">
+    <h2 class="sheet-title">{{ item.name }}</h2>
+    {% if item.description %}<p class="sheet-desc">{{ item.description }}</p>{% endif %}
+    <p class="sheet-price">RM {{ item.price|floatformat:2 }}</p>
+    <div class="sheet-actions">
+      {% include 'orders/_qty.html' with where='sheet' %}
+      <button type="button" class="btn btn-ghost btn-block" data-close>Done</button>
+    </div>
+  </div>
+</div>

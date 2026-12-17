@@ -1,0 +1,23 @@
+{% comment %}
+  Add button / stepper for one item. `where` is 'row' (on the menu tile) or 'sheet' (in the item sheet).
+  The htmx response to a click updates every copy (row, sheet, basket pill) via out-of-band swaps.
+{% endcomment %}
+<div id="{{ where }}-qty-{{ item.pk }}" class="qty qty-{{ where }}{% if item.qty %} has-qty{% endif %}"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <form method="post" action="{% url 'cart_update' %}" hx-post="{% url 'cart_update' %}" hx-swap="none">
+    {% csrf_token %}
+    <input type="hidden" name="item_id" value="{{ item.pk }}">
+    {% if item.qty %}
+      <span class="stepper">
+        <button type="submit" name="delta" value="-1" class="step-btn" aria-label="Remove one {{ item.name }}">{% include 'orders/icons/minus.svg' %}</button>
+        <span class="step-num" aria-live="polite">{{ item.qty }}</span>
+        <button type="submit" name="delta" value="1" class="step-btn" aria-label="Add one {{ item.name }}">{% include 'orders/icons/plus.svg' %}</button>
+      </span>
+    {% elif where == 'sheet' %}
+      <button type="submit" name="delta" value="1" class="btn btn-primary btn-block">
+        {% include 'orders/icons/plus.svg' %} Add to basket
+      </button>
+    {% else %}
+      <button type="submit" name="delta" value="1" class="add-btn" aria-label="Add {{ item.name }}">{% include 'orders/icons/plus.svg' %}</button>
+    {% endif %}
+  </form>
+</div>

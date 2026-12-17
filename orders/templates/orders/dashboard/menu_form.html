@@ -1,0 +1,48 @@
+{% extends 'orders/dashboard/base.html' %}
+
+{% block dash_content %}
+  <div class="page-head page-head-back">
+    <a href="{% url 'dash_menu' %}" class="icon-btn" aria-label="Back to menu">{% include 'orders/icons/back.svg' %}</a>
+    <h1 class="dash-title dash-title-flush">{% if item %}Edit item{% else %}New item{% endif %}</h1>
+  </div>
+
+  <form method="post" enctype="multipart/form-data" class="card form-card">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field">
+      <label for="{{ form.name.id_for_label }}">Name</label>
+      {{ form.name }}
+      {% for error in form.name.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+      {{ form.description }}
+      {% for error in form.description.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.price.id_for_label }}">{{ form.price.label }}</label>
+      {{ form.price }}
+      {% for error in form.price.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.photo.id_for_label }}">Photo</label>
+      {% if item.photo %}<img src="{{ item.photo.url }}" alt="" class="photo-preview">{% endif %}
+      {{ form.photo }}
+      {% for error in form.photo.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+
+    <label class="switch-row">
+      <span>
+        <strong>{{ form.available.label }}</strong>
+        <span class="muted">Turn off when sold out or not offered. It disappears from the menu.</span>
+      </span>
+      {{ form.available }}
+    </label>
+
+    <button type="submit" class="btn btn-primary btn-block">Save</button>
+  </form>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends 'orders/base.html' %}
+{% load static %}
+
+{% block title %}Log in · {{ SHOP_NAME }}{% endblock %}
+
+{% block body %}
+<div class="login">
+  <img src="{% static 'orders/logo.png' %}" alt="" class="login-logo">
+  <h1>{{ SHOP_NAME }}</h1>
+  <p class="muted">Owner dashboard</p>
+
+  <form method="post" class="login-form">
+    {% csrf_token %}
+    {% if form.errors %}
+      <p class="alert">Wrong username or password. Please try again.</p>
+    {% endif %}
+    <div class="field">
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+    </div>
+    <div class="field">
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+    </div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit" class="btn btn-primary btn-block">Log in</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'orders/shop_base.html' %}
+{% load static %}
+
+{% block content %}
+<header class="shop-header">
+  <img src="{% static 'orders/banner.jpg' %}" alt="" class="shop-banner">
+  <div class="shop-id">
+    <img src="{% static 'orders/logo.png' %}" alt="{{ SHOP_NAME }} logo" class="shop-logo">
+    <h1 class="shop-name">{{ SHOP_NAME }}</h1>
+    <p class="shop-tagline">{{ SHOP_TAGLINE }}</p>
+  </div>
+
+  {% if open_dates %}
+    <div class="chips" aria-label="Pickup dates">
+      {% for p in open_dates %}
+        <span class="chip">
+          {% include 'orders/icons/calendar.svg' %}
+          <strong>{{ p.date|date:"D j M" }}</strong>
+          <span class="chip-sub">order by {{ p.cutoff_text }}</span>
+        </span>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="notice">No pickup dates open right now. Please check back soon.</p>
+  {% endif %}
+</header>
+
+<section class="menu">
+  <h2 class="menu-title">Menu</h2>
+  {% for item in items %}
+    <article class="item-row">
+      <button type="button" class="item-open"
+              hx-get="{% url 'item_sheet' item.pk %}" hx-target="#item-sheet" hx-swap="innerHTML"
+              aria-label="See details for {{ item.name }}">
+        <span class="item-text">
+          <span class="item-name">{{ item.name }}</span>
+          {% if item.description %}<span class="item-desc">{{ item.description }}</span>{% endif %}
+          <span class="item-price">RM {{ item.price|floatformat:2 }}</span>
+        </span>
+        <span class="tile">
+          {% if item.photo %}
+            <img src="{{ item.photo.url }}" alt="" loading="lazy">
+          {% else %}
+            <span class="tile-letter">{{ item.name|first|upper }}</span>
+          {% endif %}
+        </span>
+      </button>
+      {% include 'orders/_qty.html' with where='row' %}
+    </article>
+  {% empty %}
+    <p class="notice">No items available right now. Please check back soon.</p>
+  {% endfor %}
+</section>
+
+{% include 'orders/_cart_bar.html' %}
+{% endblock %}

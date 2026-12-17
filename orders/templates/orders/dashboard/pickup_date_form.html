@@ -1,0 +1,18 @@
+{% extends 'orders/dashboard/base.html' %}
+
+{% block dash_content %}
+  <div class="page-head page-head-back">
+    <a href="{% url 'dash_pickup_dates' %}" class="icon-btn" aria-label="Back to pickup dates">{% include 'orders/icons/back.svg' %}</a>
+    <h1 class="dash-title dash-title-flush">{{ pickup_date.date|date:"l, j F" }}</h1>
+  </div>
+
+  <form method="post" class="card form-card">
+    {% csrf_token %}
+    <div class="field">
+      <label for="{{ form.cutoff.id_for_label }}">{{ form.cutoff.label }}</label>
+      {{ form.cutoff }}
+      {% for error in form.cutoff.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+    </div>
+    <button type="submit" class="btn btn-primary btn-block">Save</button>
+  </form>
+{% endblock %}

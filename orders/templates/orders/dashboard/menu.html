@@ -1,0 +1,29 @@
+{% extends 'orders/dashboard/base.html' %}
+
+{% block dash_content %}
+  <div class="page-head">
+    <h1 class="dash-title dash-title-flush">Menu</h1>
+    <a href="{% url 'dash_menu_new' %}" class="btn btn-primary">{% include 'orders/icons/plus.svg' %} Add item</a>
+  </div>
+
+  {% for item in items %}
+    <a href="{% url 'dash_menu_edit' item.pk %}" class="card menu-row{% if not item.available %} is-off{% endif %}">
+      <span class="tile tile-sm">
+        {% if item.photo %}
+          <img src="{{ item.photo.url }}" alt="" loading="lazy">
+        {% else %}
+          <span class="tile-letter">{{ item.name|first|upper }}</span>
+        {% endif %}
+      </span>
+      <span class="menu-row-info">
+        <strong>{{ item.name }}</strong>
+        <span class="muted">RM {{ item.price|floatformat:2 }}</span>
+      </span>
+      <span class="badge {% if item.available %}badge-ok{% else %}badge-off{% endif %}">
+        {% if item.available %}On{% else %}Off{% endif %}
+      </span>
+    </a>
+  {% empty %}
+    <p class="empty">No items yet. Tap "Add item" to start.</p>
+  {% endfor %}
+{% endblock %}
